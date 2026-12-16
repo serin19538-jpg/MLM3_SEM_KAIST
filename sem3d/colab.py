@@ -3,7 +3,7 @@
     from sem3d import colab
     colab.setup("홍길동", "gildong@example.com")       # once per Colab session: who the commits are from
     colab.start_branch("gildong/s2-coarse-fix")       # your branch, from the latest main
-    # ... edit files in /content/MLM3_SEM_KAIST/sem3d/ (Colab file browser, double-click, Ctrl+S) ...
+    colab.open("focus.py")                            # opens sem3d/focus.py in Colab's editor: edit, Ctrl+S
     colab.reload()                                    # use the edited code without restarting the runtime
     colab.status()                                    # what changed
     colab.push("S2: wider coarse range")              # commit + push your branch, prints the pull-request link
@@ -82,6 +82,45 @@ def start_branch(name: str):
     else:
         _git("checkout", "-q", "-b", name, "origin/main")
     print("지금 브랜치: %s (%s)" % (branch(), _git("log", "-1", "--format=%h %s")))
+
+
+def files():
+    """The files you can edit (sem3d/)."""
+    for f in sorted((REPO / "sem3d").glob("*.py")):
+        if f.name != "__init__.py":
+            print(" ", f.name)
+
+
+def open(name: str, line: int = None):  # noqa: A001 (colab.open reads naturally in a notebook)
+    """Open a file in Colab's editor panel (right side). ``name``: "focus.py", "sem3d/focus.py" or a full path.
+    Edit there and press Ctrl+S; then ``colab.reload()``."""
+    from pathlib import Path
+    p = Path(name)
+    if not p.is_absolute():
+        cands = [REPO / "sem3d" / name, REPO / name, REPO / "sem3d" / (name + ".py")]
+        p = next((c for c in cands if c.exists()), cands[0])
+    if not p.exists():
+        raise FileNotFoundError("%s 파일이 없어요. colab.files()로 목록을 보세요" % p)
+    try:
+        from google.colab import files as _files
+        _files.view(str(p))
+        print("편집기에서 열었어요: %s  (고친 뒤 Ctrl+S, 그다음 colab.reload())" % p.relative_to(REPO))
+    except ImportError:
+        print("코랩이 아니에요. 이 파일을 편집기로 여세요:", p)
+    if line:
+        print("찾을 곳: %d번째 줄 근처" % line)
+
+
+def find(text: str):
+    """Where ``text`` appears in sem3d/ (file:line), e.g. colab.find("step_frac")."""
+    hits = 0
+    for f in sorted((REPO / "sem3d").glob("*.py")):
+        for i, ln in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+            if text in ln:
+                print("%s:%d  %s" % (f.name, i, ln.strip()[:100]))
+                hits += 1
+    if not hits:
+        print("'%s'는 sem3d/ 안에 없어요" % text)
 
 
 def status():
