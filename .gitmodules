@@ -1,0 +1,9 @@
+[submodule "external/MLM3_Challenges"]
+	path = external/MLM3_Challenges
+	url = https://github.com/christophys/MLM3_Challenges.git
+	ignore = dirty
+[submodule "external/EDMORE"]
+	path = external/EDMORE
+	url = https://github.com/ben-mengz/EDMORE.git
+	branch = sem-3d-specimens
+	ignore = dirty

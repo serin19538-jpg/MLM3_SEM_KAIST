@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+outputs/
+*.ply
+*.npz
+.DS_Store
+.vscode/
+.idea/
+
+# the organisers' files copied into the root for reference (their originals are in external/MLM3_Challenges)
+/README.md
+/example_3d_model.ipynb
+/example.ipynb
