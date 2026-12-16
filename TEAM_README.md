@@ -30,7 +30,18 @@ ZEISS GeminiSEM 500의 디지털 트윈을 SmartSEM API로 조작해서 다음 �
 - 과제별 폴더: S2는 npz와 미리보기 png, S3는 `model.ply`가 들어가요.
 - `results.csv`: 모든 실행의 점수가 한 줄씩 쌓여요. 코드 커밋과 `TAG`도 함께 기록돼요.
 
-**코드를 고치는 사람만:** 저장소를 clone해서 `sem3d/`를 고치고 브랜치에 push해요. 노트북 첫 셀의 `BRANCH`를 그 브랜치 이름으로 바꾸면 코랩에서 그 코드로 돌아가요(4장 참고).
+**코드 고치기 (코랩에서):** [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/serin19538-jpg/MLM3_SEM_KAIST/blob/main/notebooks/00_colab_edit_guide.ipynb) **00_colab_edit_guide**
+
+이 노트북을 따라 하면 순서대로 진행돼요.
+1. 내 브랜치를 만들어요.
+2. `sem3d/` 파일을 고쳐요.
+3. 점수를 확인해요.
+4. `colab.push()`로 올려요.
+5. PR을 만들어요.
+
+push하려면 GitHub 토큰(classic, `public_repo`)을 코랩 Secrets에 `GH_TOKEN`으로 넣어야 해요. 다른 사람의 브랜치를 돌려 보려면 baseline 노트북 첫 셀의 `BRANCH`를 그 브랜치 이름으로 바꿔요.
+
+**`main`은 보호돼 있어요.** 직접 push할 수 없고 Pull Request로만 합쳐요. 로컬(터미널)에서 작업하는 방법은 4장에 있어요.
 
 ## 2. Baseline 점수 (옵션 A, seed 3, 빠른 모드)
 
