@@ -68,12 +68,13 @@ def acquire_view(m: Microscope, cfg: S3Config, tilt: float, rot: float, corr: fl
     return View(tilt, rot, h, conf, f.pixel_um, f.stage_mm, m.image_angle_deg, frames[int(np.median(k))].image)
 
 
-def view_cloud(v: View, m: Microscope, c_um: float, cfg: S3Config, roi_um: float, sub: int = 1) -> np.ndarray:
+def view_cloud(v: View, m: Microscope, c_um: float, cfg: S3Config, roi_um: float, sub: int = 1,
+               margin: float = 1.05) -> np.ndarray:
     """Confident pixels of a view as region-frame points (um), with the common height constant c, every sub-th pixel."""
     P = view_points(v.h_um + c_um, v.pixel_um, v.stage_mm, v.tilt, v.rot, m.pivot_mm(), m.roi_um, v.angle_deg)
     P = P[::sub, ::sub].reshape(-1, 3)
     mask = (v.conf[::sub, ::sub] >= cfg.min_confidence).ravel()
-    return crop_roi(P[mask], roi_um, margin=1.05)
+    return crop_roi(P[mask], roi_um, margin=margin)
 
 
 def solve_offset(views, m: Microscope, cfg: S3Config, roi_um: float, search_um: float) -> float:
@@ -84,18 +85,26 @@ def solve_offset(views, m: Microscope, cfg: S3Config, roi_um: float, search_um: 
     sub = 4
 
     def cost(c):
-        ref = view_cloud(views[0], m, c, cfg, roi_um, sub)
+        # a wider crop than the ROI: with a wrong c the tilted views slide sideways, they must not drop out
+        ref = view_cloud(views[0], m, c, cfg, roi_um, sub, margin=2.0)
         if len(ref) < 50:
             return np.inf
         tree = cKDTree(ref)
-        ds = [np.median(tree.query(view_cloud(v, m, c, cfg, roi_um, sub))[0]) for v in views[1:]]
+        ds = []
+        for v in views[1:]:
+            q = view_cloud(v, m, c, cfg, roi_um, sub, margin=2.0)
+            if len(q) < 50:
+                return np.inf           # a view without points is no agreement (np.median([]) is nan)
+            ds.append(np.median(tree.query(q)[0]))
         return float(np.mean(ds))
 
     best, span = 0.0, search_um
     for _ in range(3):
         cs = best + np.linspace(-span, span, 21)
-        costs = [cost(c) for c in cs]
-        best = float(cs[int(np.argmin(costs))])
+        costs = np.array([cost(c) for c in cs])
+        if not np.isfinite(costs).any():
+            break                       # no overlap anywhere: keep the current best
+        best = float(cs[int(np.argmin(costs))])     # costs are finite or inf, never nan
         span = span / 8
     return best
 
