@@ -11,41 +11,28 @@ ZEISS GeminiSEM 500의 디지털 트윈을 SmartSEM API로 조작해서 다음 �
 - 채점 코드: [mlm3/sem/score.py](external/MLM3_Challenges/mlm3/sem/score.py)
 - 팀 브리핑 문서: https://claude.ai/artifact/TUSRAMRpTW6JcibAeEBcAi
 
-## 1. 처음 한 번만: 설치
-
-```bash
-git clone https://github.com/serin19538-jpg/MLM3_SEM_KAIST.git
-cd MLM3_SEM_KAIST
-git submodule update --init          # --recursive는 쓰지 마세요 (EDMORE 안의 TEM용 submodule은 받을 수 없어요)
-py -3.11 -m venv .venv               # macOS/Linux: python3.11 -m venv .venv
-.venv\Scripts\activate               # macOS/Linux: source .venv/bin/activate
-pip install -r requirements.txt
-```
-
-**VS Code를 쓰는 경우:**
-1. 저장소 폴더를 열어요.
-2. 노트북 오른쪽 위의 커널 선택에서 **`.venv`**를 골라요.
-3. Jupyter 확장이 없다면 설치를 묻는 창이 뜨니 설치해요.
-
-## 2. 실행: 노트북
+## 1. 실행: 코랩 노트북 (팀원은 이것만 보면 돼요)
 
 | 노트북 | 내용 | 걸리는 시간 (빠른 모드) |
 | --- | --- | --- |
-| [notebooks/01_S2_baseline.ipynb](notebooks/01_S2_baseline.ipynb) | S2: 초점 스택, 높이맵, 채점, 정답과 오차 비교 | 과제당 약 1분 |
-| [notebooks/02_S3_baseline.ipynb](notebooks/02_S3_baseline.ipynb) | S3: view 3개, 점구름 PLY, 채점, 3-D 비교 | 과제당 약 3–5분 |
+| [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/serin19538-jpg/MLM3_SEM_KAIST/blob/main/notebooks/01_S2_baseline.ipynb) **S2 baseline** | 초점 스택, 높이맵, 채점, 정답과 오차 비교 | 과제당 약 1–2분 |
+| [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/serin19538-jpg/MLM3_SEM_KAIST/blob/main/notebooks/02_S3_baseline.ipynb) **S3 baseline** | view 3개, 점구름 PLY, 채점, 3-D 비교 | 과제당 약 3–5분 |
 
-노트북을 열고 **Run All**을 누르면 돼요.
-- 첫 셀이 **SEM 트윈(옵션 A)을 자동으로 켜요.** 터미널은 필요 없어요.
-- 트윈이 하는 일은 http://127.0.0.1:8310 에서 실시간으로 볼 수 있어요.
-- 설정 셀에서 `TASK`와 `SEED`만 바꾸면 다른 과제를 실행해요.
+1. 배지를 눌러 코랩에서 열어요.
+2. **런타임 → 모두 실행**을 눌러요.
+3. 구글 드라이브 연결을 허용해요.
 
-**결과 저장**
-- 산출물은 `outputs/<과제>_seed<seed>/`에 저장돼요. S2는 npz와 미리보기 png, S3는 `model.ply`예요.
-- 모든 실행의 점수는 `outputs/results.csv`에 한 줄씩 쌓여요. 브랜치와 커밋, `TAG`도 함께 기록되니 방법끼리 비교할 때 이 파일을 보면 돼요.
+- 첫 두 셀이 GitHub에서 최신 코드 받기, 패키지 설치, SEM 트윈(옵션 A) 실행을 모두 해요. 처음에는 2–4분 걸려요.
+- 설정 셀에서 `TASK`, `SEED`, `TAG`만 바꿔서 실행하면 돼요.
+- 바꾼 노트북을 남기려면 **파일 → 드라이브에 사본 저장**을 해요.
 
-터미널에서 돌리고 싶다면 `python scripts/run_s2.py --task all`, `python scripts/run_s3.py --task S3-d`를 써요. 이때는 트윈을 먼저 켜 둬야 해요.
+**결과 저장:** 결과는 각자의 구글 드라이브 `MyDrive/MLM3_SEM_outputs/`에 저장돼요.
+- 과제별 폴더: S2는 npz와 미리보기 png, S3는 `model.ply`가 들어가요.
+- `results.csv`: 모든 실행의 점수가 한 줄씩 쌓여요. 코드 커밋과 `TAG`도 함께 기록돼요.
 
-## 3. Baseline 점수 (옵션 A, seed 3, 빠른 모드)
+**코드를 고치는 사람만:** 저장소를 clone해서 `sem3d/`를 고치고 브랜치에 push해요. 노트북 첫 셀의 `BRANCH`를 그 브랜치 이름으로 바꾸면 코랩에서 그 코드로 돌아가요(4장 참고).
+
+## 2. Baseline 점수 (옵션 A, seed 3, 빠른 모드)
 
 | 과제 | 방법 | score | 세부 | 실행 시간 |
 | --- | --- | --- | --- | --- |
@@ -57,7 +44,7 @@ pip install -r requirements.txt
 - 주최 측 예제 S3-d aBSD shape-from-shading: score 0.10
 - 정답 0° 높이맵을 그대로 쓴 경우(S3-d): score 0.80
 
-## 4. 코드 구조
+## 3. 코드 구조
 
 ```
 notebooks/        실행용 노트북 (01_S2, 02_S3). 개인 실험 노트북은 파일명 앞에 이니셜을 붙여요
@@ -78,7 +65,17 @@ external/         주최 측 코드 (git submodule: MLM3_Challenges, EDMORE의 s
 
 **원칙:** 현미경 호출은 `instrument.py`에만, 영상 처리는 `focus.py`, `geometry.py`, `primitives.py`에만 둬요. 그러면 각자 알고리즘을 바꿔 끼워도 충돌이 적어요.
 
-## 5. 브랜치 규칙
+## 4. 브랜치 규칙 (코드를 고치는 사람)
+
+로컬 설치:
+
+```bash
+git clone https://github.com/serin19538-jpg/MLM3_SEM_KAIST.git && cd MLM3_SEM_KAIST
+git submodule update --init          # --recursive는 쓰지 마세요 (EDMORE 안의 TEM용 submodule은 받을 수 없어요)
+python -m venv .venv && .venv/Scripts/activate      # macOS/Linux: source .venv/bin/activate
+pip install -r requirements-dev.txt
+pytest -q
+```
 
 1. `main`은 항상 노트북이 돌아가는 상태로 유지해요. 직접 push하지 않고 PR로만 합쳐요.
 2. 작업 브랜치 이름은 `<이름>/<주제>` 형식으로 지어요. 예: `serin/s2-learned-dff`, `kim/s3-sphere-fit`.
@@ -86,7 +83,7 @@ external/         주최 측 코드 (git submodule: MLM3_Challenges, EDMORE의 s
 4. 노트북은 **출력을 지우고** 커밋해요(Clear All Outputs). 그래야 충돌이 적어요.
 5. submodule 버전을 올릴 때는 팀에 먼저 알려요.
 
-## 6. 꼭 알아야 할 것
+## 5. 꼭 알아야 할 것
 
 - **truth는 분석용이에요.** 채점 대상 파이프라인 안에서는 `truth()`, `last_truth`, `Twin*` 호출을 쓰지 않아요. 비밀 seed(≥ 1000)에서는 막혀요.
 - **조리개:** 트윈은 60 µm로 시작하고 harness는 20 µm로 시작해요. S2는 20 µm 이상이어야 채점되므로 파이프라인이 20 µm로 맞춰요. 조리개가 클수록 피사계 심도가 작아져요.
@@ -96,7 +93,7 @@ external/         주최 측 코드 (git submodule: MLM3_Challenges, EDMORE의 s
   - `acq_time_s`: 촬영이 끝난 시점의 시간
 - 옵션 B(harness)는 `backend="harness"`로 쓸 수 있어요. 다만 이 PC에서는 3-D 프레임 한 장에 30–40초가 걸려 매우 느려요.
 
-## 7. 작업 흐름 (병렬)
+## 6. 작업 흐름 (병렬)
 
 | 작업 흐름 | 주로 만지는 파일 | 관련 과제 |
 | --- | --- | --- |
@@ -105,7 +102,7 @@ external/         주최 측 코드 (git submodule: MLM3_Challenges, EDMORE의 s
 | Primitive 피팅 (원 검출, 구 삼각측량, 원기둥, 큐브) | `primitives.py` | S2 전체, S3-a/b/d |
 | 3-D 융합과 출력 (가시성 필터, view 정합, 메시) | `geometry.py`, `s3.py` | S3 전체 |
 
-## 8. 바로 손댈 만한 곳
+## 7. 바로 손댈 만한 곳
 
 - **S2 coarse 스캔이 높이 범위를 좁게 잡아요.** S2-a에서 약 8 µm를 잡았는데 실제 높이 차는 6–9 µm예요. in-focus fraction 0.86의 원인일 수 있어요.
 - **S2 RMS 오차가 커요.** 대부분 텍스처가 약한 픽셀에서 나와요. 개선 후보는 학습 DFF, 스테레오, primitive 피팅이에요.
