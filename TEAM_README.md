@@ -14,8 +14,9 @@ ZEISS GeminiSEM 500의 디지털 트윈을 SmartSEM API로 조작해서 다음 �
 ## 1. 처음 한 번만: 설치
 
 ```bash
-git clone --recurse-submodules https://github.com/serin19538-jpg/MLM3_SEM_KAIST.git
+git clone https://github.com/serin19538-jpg/MLM3_SEM_KAIST.git
 cd MLM3_SEM_KAIST
+git submodule update --init          # --recursive는 쓰지 마세요 (EDMORE 안의 TEM용 submodule은 받을 수 없어요)
 py -3.11 -m venv .venv               # macOS/Linux: python3.11 -m venv .venv
 .venv\Scripts\activate               # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt

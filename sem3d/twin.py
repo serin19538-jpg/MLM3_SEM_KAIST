@@ -37,7 +37,7 @@ def ensure_twin(timeout_s: float = 180.0, verbose: bool = True) -> bool:
         return True
     cwd = EDMORE_ROOT / "vendor" / "sem-twin"
     if not cwd.is_dir():
-        raise FileNotFoundError("%s missing: run  git submodule update --init --recursive" % cwd)
+        raise FileNotFoundError("%s missing: run  git submodule update --init" % cwd)
     OUTPUTS.mkdir(exist_ok=True)
     log = open(OUTPUTS / "twin.log", "a", encoding="utf-8")
     flags = subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0

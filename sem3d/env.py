@@ -21,7 +21,7 @@ def setup() -> None:
     """Idempotent: make ``import mlm3`` work and point mlm3 at our EDMORE submodule."""
     if not (MLM3_ROOT / "mlm3").is_dir():
         raise ImportError(
-            "external/MLM3_Challenges is empty: run  git submodule update --init --recursive")
+            "external/MLM3_Challenges is empty: run  git submodule update --init")
     if str(MLM3_ROOT) not in sys.path:
         sys.path.insert(0, str(MLM3_ROOT))
     if "EDMORE" not in os.environ and (EDMORE_ROOT / "vendor" / "emtwin").is_dir():
