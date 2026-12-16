@@ -1,0 +1,5 @@
+# Local development (not on Colab: it has its own Jupyter)
+-r requirements.txt
+pytest
+jupyter
+ipykernel

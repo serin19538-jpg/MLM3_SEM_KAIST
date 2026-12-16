@@ -1,4 +1,4 @@
-# Python 3.11 (tested). The organisers' code itself is in the submodules (external/).
+# Runtime (Google Colab already has most of these: only what is missing gets installed).
 numpy>=1.26
 scipy>=1.11
 numba>=0.59
@@ -7,8 +7,5 @@ h5py>=3.10
 matplotlib>=3.8
 pillow>=10
 scikit-image
-opencv-python
+opencv-python-headless
 pandas
-pytest
-jupyter
-ipykernel

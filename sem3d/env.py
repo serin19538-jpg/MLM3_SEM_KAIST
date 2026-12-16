@@ -14,7 +14,7 @@ REPO = Path(__file__).resolve().parents[1]
 EXTERNAL = REPO / "external"
 MLM3_ROOT = EXTERNAL / "MLM3_Challenges"
 EDMORE_ROOT = EXTERNAL / "EDMORE"
-OUTPUTS = REPO / "outputs"
+OUTPUTS = Path(os.environ.get("SEM3D_OUTPUTS", REPO / "outputs"))   # Colab: a Google Drive folder
 
 
 def setup() -> None:
