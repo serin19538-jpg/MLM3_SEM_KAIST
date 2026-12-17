@@ -133,12 +133,12 @@ def _rim(img, c, half, contrast, n_ang, n_s=17, shrink=(1.0, 0.6, 0.35)):
         e = (k + 1 + off) * step - hw[:, None]                                         # edge - r
         re = c[:, 2, None] + e
         xe, ye = c[:, 0, None] + re * ct, c[:, 1, None] + re * st
-        infield = (xe >= 1) & (xe <= w - 2) & (ye >= 1) & (ye <= h - 2)
+        infield = (xe >= 0) & (xe <= w - 1) & (ye >= 0) & (ye <= h - 1)
         good = infield & (d0 > 0.1 * contrast)
         wt = good.astype(float)
         p = np.zeros((len(c), 3))
         for _ in range(5):
-            A = np.einsum("nj,ja,jb->nab", wt, B, B) + np.diag([1e-3, 0.3, 0.3])     # weak prior: the last circle
+            A = np.einsum("nj,ja,jb->nab", wt, B, B) + np.diag([1e-3, 0.01, 0.01])   # weak prior: the last circle
             p = np.linalg.solve(A, np.einsum("nj,ja,nj->na", wt, B, e)[..., None])[..., 0]
             res = e - p @ B.T
             q = np.sort(np.where(good, np.abs(res), np.inf), axis=1)                  # median over the good rays
@@ -169,7 +169,7 @@ def _best_of_duplicates(c, quality):
     return np.array(keep, int)
 
 
-def _select(c, ray, inf, min_support, sure=0.75, min_visible=0.2, gap=0.8):
+def _select(c, ray, inf, min_support, sure=0.75, min_visible=0.1, gap=0.8):
     """Choose a consistent set of circles: first the sure ones (rim quality >= ``sure``), largest first, then the others
     by quality. Only the visible rim counts (inside the field, not behind a chosen larger circle). Full spheres on one
     floor do not intersect, so two centres are at least 2 sqrt(r1 r2) apart in projection (``gap``: tolerance factor);
@@ -194,7 +194,7 @@ def _select(c, ray, inf, min_support, sure=0.75, min_visible=0.2, gap=0.8):
         if nv < min_visible * n_ang:
             continue
         score = ray[i][vis].sum() / nv
-        if score >= min_support:
+        if score >= (min_support if nv >= 0.2 * n_ang else sure):      # a short arc must be a clean one
             kc[len(kept)] = c[i]
             kept.append((i, float(score)))
     return kept
@@ -269,7 +269,7 @@ def detect_circles(image: np.ndarray, pixel_um: float, r_range_um: tuple, min_su
             f = 2 ** q
             d = np.column_stack([(c[j, 0] + 0.5) / f - 0.5, (c[j, 1] + 0.5) / f - 0.5, c[j, 2] / f])
             half = np.maximum((0.12 if up else 0.06) * d[:, 2], 2.0)
-            d, _, _ = _rim(pyr[q], d, half, contrast, 64 if q == 0 else 180, shrink=(1.0, 0.6))
+            d, _, _ = _rim(pyr[q], d, half, contrast, 64 if q == 0 else 180, shrink=(1.0, 1.0, 0.6) if up else (1.0, 0.6))
             c[j] = np.column_stack([(d[:, 0] + 0.5) * f - 0.5, (d[:, 1] + 0.5) * f - 0.5, d[:, 2] * f])
     return [(float(x), float(y), float(r), float(q)) for (x, y, r), q in zip(c, score)]
 
