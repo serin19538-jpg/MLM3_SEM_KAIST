@@ -75,3 +75,20 @@ def test_floor_plane():
     yy, xx = np.mgrid[0:200, 0:240]
     z = 0.5 + 1e-3 * xx - 2e-3 * yy
     assert np.allclose(tm.floor_level(np.zeros(z.shape, bool), "plane", z), z, atol=1e-5)
+
+
+def test_fusion_uses_the_model_only_when_enabled():
+    from sem3d.config import TinCfg, s2_config
+    from sem3d.fusion import estimate_height
+    from sem3d.s2_types import Acquisition, FocusData, SOURCE_TIN
+    img = scene(SCENES["sizes"])
+    zero = np.zeros(img.shape)
+    acq = Acquisition(stack=img[None], wds_m=np.array([5e-3]), wd_start_m=5e-3, extra={"pixel_um": PX})
+    fd = FocusData(fv=None, k=zero.astype(int), height_um=zero - 2.0, conf=zero + 1.0)
+    assert np.array_equal(estimate_height(acq, fd, s2_config("S2-a"), "S2-a").height_um, fd.height_um)
+    on = s2_config("S2-a", tin=TinCfg(enabled=True))
+    he = estimate_height(acq, fd, on, "S2-a")
+    assert np.all(he.source == SOURCE_TIN) and he.height_um[0, 0] == pytest.approx(-2.0)
+    assert he.height_um.max() == pytest.approx(-2.0 + 2 * 1.802, abs=0.02)
+    acq.stack = np.full_like(acq.stack, 9.0)                  # nothing to see: the DFF height stays
+    assert np.array_equal(estimate_height(acq, fd, on, "S2-a").height_um, fd.height_um)

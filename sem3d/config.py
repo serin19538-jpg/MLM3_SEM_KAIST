@@ -28,6 +28,10 @@ class DffCfg:                     # stage 3, sem3d/focus.py
 @dataclass
 class TinCfg:                     # stage 4, sphere model of the tin balls (S2-a, S2-b)
     enabled: bool = False
+    r_bias_um: float = 0.0025     # rim radius minus ball radius (tin_model.R_BIAS_UM: fitted on practice seed 3)
+    r_max_um: float = 30.0        # largest ball looked for
+    min_support: float = 0.5      # least quality of a ball's visible rim (0..1)
+    field_um_x_mag: float = 1003400.0   # field width x magnification (um), for the pixel size if acq.extra has no "pixel_um"
 
 
 @dataclass

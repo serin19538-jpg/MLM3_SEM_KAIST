@@ -156,10 +156,10 @@ def sphere_heights(balls, floor, shape, pixel_um: float, r_bias_um: float = 0.0,
     return h
 
 
-def tin_heights(image: np.ndarray, pixel_um: float, r_bias_um: float = R_BIAS_UM, floor=0.0, **kw):
+def tin_heights(image: np.ndarray, pixel_um: float, r_bias_um: float = R_BIAS_UM, floor=0.0, mask=None, **kw):
     """One image -> (height map in um, balls): segment_tin + fit_balls + sphere_heights."""
     seg_kw = {k: kw.pop(k) for k in ("work_px_um", "smooth_px", "threshold") if k in kw}
-    m = segment_tin(image, pixel_um, min_r_px=kw.get("min_r_px", 3.0), **seg_kw)
+    m = mask if mask is not None else segment_tin(image, pixel_um, min_r_px=kw.get("min_r_px", 3.0), **seg_kw)
     balls = fit_balls(image, m, pixel_um, **kw)
     return sphere_heights(balls, floor, np.asarray(image).shape, pixel_um, r_bias_um, kw.get("min_r_px", 3.0)), balls
 
