@@ -79,8 +79,13 @@ SOURCE_DFF, SOURCE_TIN, SOURCE_PAPER, SOURCE_SHADING, SOURCE_FILL = 0, 1, 2, 3, 
 
 
 @dataclass
-class Deliverable:                 # stage 5, on the task grid (TASK_SHAPE)
-    image: np.ndarray              # uint8; every pixel from one frame (no blending)
+class Deliverable:                 # stage 5, on the task grid (TASK_SHAPE); scored as it is, saved by ``save``
+    image: np.ndarray              # every pixel from one frame (no blending); grey levels 0..255
     focus_wd_mm: np.ndarray        # AP_WD (mm) of that frame
-    height_um: np.ndarray          # float32
-    confidence: np.ndarray         # float32 in [0, 1]
+    height_um: np.ndarray          # um
+    confidence: np.ndarray         # [0, 1]
+
+    def save(self, path):
+        """The deliverable file (s2_deliverable.npz): image uint8, focus_wd_mm, height_um float32, confidence."""
+        np.savez_compressed(path, image=self.image.astype(np.uint8), focus_wd_mm=self.focus_wd_mm,
+                            height_um=self.height_um.astype(np.float32), confidence=self.confidence)
