@@ -39,6 +39,33 @@ def scorer_rms_nm(h_um, h_true_um, mask=None) -> float:
     return float(np.sqrt(np.nanmean(err ** 2)) * 1e3) if err.size else float("nan")
 
 
+def scorer_in_focus(focus_wd_mm, wd_true_m, wd_offset_m, probe_grid_m, probe_d50_m, target_nm) -> float:
+    """In-focus fraction as score_s2 computes it: the probe d50 on 25 defocus values between the smallest and the
+    largest defocus of the map, linearly interpolated per pixel. The d50 at those 25 values comes from the saved
+    TwinProbe curve (truth.npz, 401 points) instead of a new TwinProbe call."""
+    wd_true = np.asarray(wd_true_m, float)
+    dfoc = np.asarray(focus_wd_mm, float) * 1e-3 + float(wd_offset_m) - wd_true
+    grid = np.linspace(np.nanmin(dfoc), np.nanmax(dfoc), 25)
+    if grid[0] < probe_grid_m[0] or grid[-1] > probe_grid_m[-1]:
+        raise ValueError("defocus %.1f ... %.1f um is outside the saved probe curve" % (grid[0] * 1e6, grid[-1] * 1e6))
+    d = np.interp(grid, probe_grid_m, np.asarray(probe_d50_m, float)) * 1e9
+    return float(np.mean(np.interp(dfoc, grid, d) <= target_nm))
+
+
+def s2_score(in_focus: float, rms_nm: float, time_s: float) -> float:
+    """The S2 score (aperture of 20 um or larger)."""
+    return in_focus / (1 + rms_nm / 100.0) / (1 + time_s / 600.0)
+
+
+def evaluate(height_um, focus_wd_mm, truth, target_nm, time_s) -> dict:
+    """F, height RMS and score of a delivered height and WD map, as score_s2 computes them. ``truth``: the run's
+    truth.npz (scripts/diagnose_s2.py saves it after scoring)."""
+    f = scorer_in_focus(focus_wd_mm, truth["wd_true_m"], truth["wd_offset_m"], truth["probe_grid_m"],
+                        truth["probe_d50_m"], target_nm)
+    rms = scorer_rms_nm(height_um, -np.asarray(truth["wd_true_m"], float) * 1e6)
+    return dict(in_focus_fraction=f, height_rms_nm=rms, time_s=float(time_s), score=s2_score(f, rms, time_s))
+
+
 def depth_range(wd_true):
     """The WD range the twin bins (0.5 and 99.5 percentiles of the frame's true WD)."""
     lo, hi = np.percentile(wd_true, [0.5, 99.5])
