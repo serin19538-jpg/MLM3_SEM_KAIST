@@ -85,19 +85,21 @@ def _vote(img, contrast, min_vote):
     gx = cv2.Sobel(img, cv2.CV_32F, 1, 0, ksize=3, scale=0.125)
     gy = cv2.Sobel(img, cv2.CV_32F, 0, 1, ksize=3, scale=0.125)
     mag = np.hypot(gx, gy)
-    ys, xs = np.nonzero(mag > 0.12 * contrast)
+    strong = mag > 0.12 * contrast
+    ys, xs = np.nonzero(strong)
     if len(xs) == 0:
         return np.zeros((0, 3))
-    m = mag[ys, xs]
-    ux, uy = gx[ys, xs] / m, gy[ys, xs] / m                 # towards the bright side = towards the centre
+    xs, ys = xs.astype(np.float32), ys.astype(np.float32)
+    m = mag[strong]
+    ux, uy = gx[strong] / m, gy[strong] / m                 # towards the bright side = towards the centre
     w = np.minimum(m / (0.3 * contrast), 1.0)
     h, wd = img.shape
     pad = int(_R_LEVEL[-1]) + 2
     H, W = h + 2 * pad, wd + 2 * pad
     acc = np.empty((len(_R_LEVEL), H, W), np.float32)
     for i, r in enumerate(_R_LEVEL):
-        cx = np.rint(xs + r * ux).astype(np.int64) + pad
-        cy = np.rint(ys + r * uy).astype(np.int64) + pad
+        cx = (xs + np.float32(r) * ux + 0.5 + pad).astype(np.int32)
+        cy = (ys + np.float32(r) * uy + 0.5 + pad).astype(np.int32)
         a = np.bincount(cy * W + cx, weights=w, minlength=H * W).reshape(H, W).astype(np.float32)
         acc[i] = cv2.GaussianBlur(a, (0, 0), 1.0) / r
     top = acc.max(axis=0)
@@ -114,11 +116,12 @@ def _rim(img, c, half, contrast, n_ang, n_s=17, shrink=(1.0, 0.6, 0.35)):
     h, w = img.shape
     th = 2 * np.pi * np.arange(n_ang) / n_ang
     ct, st = np.cos(th), np.sin(th)
-    B = np.column_stack([np.ones(n_ang), ct, st])
-    c = c.copy()
+    ct, st = ct.astype(np.float32), st.astype(np.float32)
+    B = np.column_stack([np.ones(n_ang, np.float32), ct, st])
+    c = c.astype(np.float32)
     for sh in shrink:
-        hw = np.maximum(half * sh, 1.5)
-        s = c[:, 2, None] + hw[:, None] * np.linspace(-1, 1, n_s)                     # (N, S)
+        hw = np.maximum(half * sh, 1.5).astype(np.float32)
+        s = c[:, 2, None] + hw[:, None] * np.linspace(-1, 1, n_s, dtype=np.float32)                     # (N, S)
         X = (c[:, 0, None, None] + s[:, None, :] * ct[None, :, None]).astype(np.float32)
         Y = (c[:, 1, None, None] + s[:, None, :] * st[None, :, None]).astype(np.float32)
         P = cv2.remap(img, X.reshape(len(c), -1), Y.reshape(len(c), -1), cv2.INTER_LINEAR,
@@ -135,7 +138,7 @@ def _rim(img, c, half, contrast, n_ang, n_s=17, shrink=(1.0, 0.6, 0.35)):
         xe, ye = c[:, 0, None] + re * ct, c[:, 1, None] + re * st
         infield = (xe >= 0) & (xe <= w - 1) & (ye >= 0) & (ye <= h - 1)
         good = infield & (d0 > 0.1 * contrast)
-        wt = good.astype(float)
+        wt = good.astype(np.float32)
         p = np.zeros((len(c), 3))
         for _ in range(5):
             A = np.einsum("nj,ja,jb->nab", wt, B, B) + np.diag([1e-3, 0.01, 0.01])   # weak prior: the last circle

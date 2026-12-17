@@ -96,10 +96,12 @@ def segment_tin(image: np.ndarray, pixel_um: float, work_px_um: float = 0.024, s
 def fit_balls(image: np.ndarray, mask: np.ndarray, pixel_um: float, r_range_um: tuple = (0.0, 30.0),
               min_r_px: float = 3.0, blob_r_px: float = 6.0, min_support: float = 0.5) -> list:
     """Balls (full-resolution pixels) in one image given its tin mask: circles from primitives.detect_circles, then the
-    mask blobs no circle explains and that are small or compact become their equivalent disc."""
+    small mask blobs no circle explains become their equivalent disc. No circle at all: no balls."""
     H, W = np.asarray(image).shape
     circles = detect_circles(image, pixel_um, r_range_um, min_support=min_support)
     balls = [Ball(x, y, r, q, x - r < 0 or y - r < 0 or x + r > W - 1 or y + r > H - 1) for x, y, r, q in circles]
+    if not balls:
+        return []
     rest = mask.astype(np.uint8)
     for b in balls:
         cv2.circle(rest, (int(round(b.cx_px * 16)), int(round(b.cy_px * 16))), int(round((1.1 * b.r_px + 2) * 16)), 0, -1,
@@ -108,7 +110,7 @@ def fit_balls(image: np.ndarray, mask: np.ndarray, pixel_um: float, r_range_um: 
     for i in range(1, n):
         x0, y0, w, h, area = st[i]
         r = math.sqrt(area / math.pi)
-        if r < min_r_px or min(w, h) < 1.2 * r or (r > 2 * blob_r_px and area < 0.6 * w * h):
+        if not min_r_px <= r <= 2 * blob_r_px or min(w, h) < 1.2 * r:
             continue
         balls.append(Ball(float(com[i][0]), float(com[i][1]), r, 0.3, x0 == 0 or y0 == 0 or x0 + w == W or y0 + h == H))
     return balls
