@@ -28,13 +28,16 @@ from .results import run_dir, record
 TASK_SHAPE = (1536, 2048)
 
 
-def coarse_range(m: Microscope, cfg: S2Config, mag: float, wd_start_m: float):
-    """WD range (m) the stack must cover, from a fast low-resolution scan over the expected heights."""
+def coarse_range(m: Microscope, cfg: S2Config, mag: float, wd_start_m: float, keep: dict = None):
+    """WD range (m) the stack must cover, from a fast low-resolution scan over the expected heights.
+    ``keep``: a dict that receives the coarse stack and its tile results (for diagnostics)."""
     m.set_scan(store=cfg.coarse_store, mag=mag, scan_rate=cfg.coarse_scan_rate)
     h = np.arange(cfg.height_range_um[0], cfg.height_range_um[1] + 1e-9, cfg.dof_um)
     wds = wd_start_m - h * 1e-6
     st = frames_to_array(m.stack(wds))
     best, contrast = tile_best_focus(st, wds)
+    if keep is not None:
+        keep.update(coarse_stack=st.astype(np.uint8), coarse_wds_m=wds, coarse_best_m=best, coarse_contrast=contrast)
     ok = contrast > 1.15
     sel = best[ok] if ok.any() else best.ravel()
     pad = (cfg.margin_um + cfg.dof_um / 2) * 1e-6
@@ -60,24 +63,34 @@ def to_task_grid(a: np.ndarray, nearest: bool = False) -> np.ndarray:
 
 def run_s2(task: str, seed: int = 3, backend: str = "edmore", cfg: S2Config = None, tag: str = "",
            score: bool = True, save_stack: bool = False, verbose: bool = True) -> dict:
-    """One S2 run. Returns the result dict (score on practice seeds) and writes outputs/<task>_seed<seed>[_tag]/."""
+    """One S2 run. Returns the result dict (score on practice seeds) and writes outputs/<task>_seed<seed>[_tag]/.
+    ``save_stack``: also save the raw coarse and fine stacks (after scoring, so the score's clock does not see it)."""
     T = S2_TASKS[task]
     cfg = cfg or s2_config(task)
     wall0 = time.time()
     m = Microscope(task, seed, backend, verbose=verbose)
+    phases = {}                             # phase -> [instrument clock (s), wall (s)] at its end
+
+    def mark(name):
+        phases[name] = [m.clock_s, time.time() - wall0]
+
     m.set_kv(T["eht_kv"])
     m.set_aperture(20.0)                    # full resolution; the depth of field in config.py is for 20 um
     m.set_detector("InLens")
     wd_start = m.wd_m
+    mark("setup")
 
     # 1. where is the surface?
-    lo, hi = coarse_range(m, cfg, T["mag"], wd_start)
+    coarse = {} if save_stack else None
+    lo, hi = coarse_range(m, cfg, T["mag"], wd_start, keep=coarse)
+    mark("coarse")
 
     # 2. focus stack over that range
     m.set_scan(store=cfg.stack_store, mag=T["mag"], scan_rate=cfg.scan_rate)
     wds = stack_wds(lo, hi, cfg)
     m.log("stack: %d frames at %d px, step %.2f um" % (len(wds), cfg.stack_store, abs(wds[1] - wds[0]) * 1e6))
     stack = frames_to_array(m.stack(wds))
+    mark("stack")
 
     # 3. depth from focus (window in pixels of the stack store)
     win = max(3, int(round(cfg.focus_window_px * cfg.stack_store / 2048)) | 1)
@@ -85,6 +98,7 @@ def run_s2(task: str, seed: int = 3, backend: str = "edmore", cfg: S2Config = No
     height = median_filter(height_from_wd(wd_cont, wd_start), 5)
     height = fill_low_confidence(height, conf, cfg.fill_threshold, cfg.fill_sigma_px * cfg.stack_store / 2048)
     image = all_in_focus(stack, k)
+    mark("dff")
 
     # 4. maps on the task grid; the scored field must be the last grabbed frame (task store and magnification)
     height_um, k2, conf2 = to_task_grid(height), to_task_grid(k, nearest=True), to_task_grid(conf)
@@ -99,9 +113,8 @@ def run_s2(task: str, seed: int = 3, backend: str = "edmore", cfg: S2Config = No
     out = run_dir(task, seed, tag)
     np.savez_compressed(out / "s2_deliverable.npz", image=image2.astype(np.uint8), focus_wd_mm=focus_wd_mm,
                         height_um=height_um.astype(np.float32), confidence=conf2)
-    if save_stack:
-        np.savez_compressed(out / "stack.npz", stack=stack.astype(np.uint8), wds_m=wds)
     preview(out / "s2_preview.png", image2, height_um, conf2)
+    mark("saved")
 
     res = dict(task=task, seed=seed, backend=m.session.backend,
                method="dff-%d" % cfg.stack_store + (":" + tag if tag else ""),
@@ -109,9 +122,15 @@ def run_s2(task: str, seed: int = 3, backend: str = "edmore", cfg: S2Config = No
     if score and seed < 1000:
         sc = score_s2(m.session, height_um, focus_wd_mm)
         res.update({k_: sc[k_] for k_ in ("score", "in_focus_fraction", "height_rms_nm", "aperture_um", "time_s")})
-    m.log("done: %s" % {k_: (round(v, 4) if isinstance(v, float) else v) for k_, v in res.items()})
+    mark("scored")
+    res["phases"] = phases
+    if save_stack:                          # after scoring: raw frames for offline replay and diagnosis
+        np.savez_compressed(out / "stack.npz", stack=stack.astype(np.uint8), wds_m=wds, wd_start_m=wd_start,
+                            stack_store=cfg.stack_store, focus_window_px=win, **coarse)
+    m.log("done: %s" % {k_: (round(v, 4) if isinstance(v, float) else v) for k_, v in res.items() if k_ != "phases"})
     res = record(out, res)
-    res["outputs"] = dict(image=image2, height_um=height_um, focus_wd_mm=focus_wd_mm, confidence=conf2, dir=str(out), microscope=m)
+    res["outputs"] = dict(image=image2, height_um=height_um, focus_wd_mm=focus_wd_mm, confidence=conf2, dir=str(out),
+                          microscope=m, wds_m=wds, wd_start_m=wd_start)
     return res
 
 
