@@ -102,3 +102,23 @@ def tile_best_focus(stack: np.ndarray, wds, tiles=(6, 8), window: int = 7):
             best[i, j] = peak_1d(curve, wds)
             contrast[i, j] = curve.max() / (np.median(curve) + 1e-12)
     return best, contrast
+
+
+# ------------------------------------------------------------------ S2 stage 3
+def focus_stage(acq, cfg):
+    """S2 stage 3 (``cfg.dff.method``): focus volume, best frame, DFF height and confidence of an Acquisition.
+
+    "window_argmax": windowed Laplacian energy (``cfg.focus_window_px`` at the task store, scaled to the stack's),
+    argmax + Gaussian 3-point peak, median 5, low-confidence pixels filled from their neighbours.
+    Returns a FocusData on the stack grid."""
+    from .geometry import height_from_wd
+    from .s2_types import FocusData
+    if cfg.dff.method != "window_argmax":
+        raise ValueError("unknown DFF method %r" % cfg.dff.method)
+    store = acq.store
+    win = max(3, int(round(cfg.focus_window_px * store / 2048)) | 1)
+    fv = focus_volume(acq.stack, win)
+    k, wd_cont, conf = depth_from_focus(fv, acq.wds_m)
+    height = median_filter(height_from_wd(wd_cont, acq.wd_start_m), 5)
+    height = fill_low_confidence(height, conf, cfg.fill_threshold, cfg.fill_sigma_px * store / 2048)
+    return FocusData(fv=fv, k=k, height_um=height, conf=conf, window_px=win)
