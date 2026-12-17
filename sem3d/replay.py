@@ -21,7 +21,7 @@ from .config import S2Config, STORES, s2_config
 from .focus import focus_stage
 from .fusion import estimate_height
 from .instrument import Frame, scan_time_s
-from .s2_types import Acquisition, Deliverable, RangePlan
+from .s2_types import Acquisition, Deliverable, GroundReference, RangePlan
 
 SCORER_S = 1.0                     # score_s2's own time before it reads the clock (0.7-1.0 s in the seed-3 runs)
 
@@ -36,9 +36,12 @@ def load_run(run_dir):
     """``(Acquisition, info)`` of a saved run; ``info``: see load_info."""
     d = Path(run_dir)
     with np.load(d / "stack.npz") as z:
-        z = {k: z[k] for k in z.files}
-    acq = Acquisition(stack=z["stack"].astype(np.float32), wds_m=z["wds_m"], wd_start_m=float(z["wd_start_m"]),
-                      store=int(z["stack_store"]), survey=z.get("coarse_stack"), survey_wds_m=z.get("coarse_wds_m"))
+        ground = None
+        if "ground_image" in z:
+            ground = GroundReference(z["ground_image"].astype(np.float32), float(z["ground_wd_m"]), z["sphere_mask"])
+        acq = Acquisition(stack=z["stack"].astype(np.float32), wds_m=z["wds_m"], wd_start_m=float(z["wd_start_m"]),
+                          store=int(z["stack_store"]), survey=z.get("coarse_stack"), survey_wds_m=z.get("coarse_wds_m"),
+                          ground=ground)
     return acq, load_info(d)
 
 
@@ -64,7 +67,7 @@ def replay(run_dir, cfg: S2Config = None, task: str = None) -> dict:
     stages = dict(zip(("focus", "height", "aif"), np.diff(t).tolist()))
     ph = info.get("phases") or {}
     t_acq = float(ph["stack"][0]) if "stack" in ph else float(info.get("acq_time_s", 0.0))
-    res = dict(task=task, seed=info.get("seed"), run=Path(run_dir).name, frames=len(wds), acq_s=t_acq,
+    res = dict(task=task, seed=info.get("seed"), run=Path(run_dir).name, frames=len(wds) + int(acq.ground is not None), acq_s=t_acq,
                compute_s=t[-1] - t[0], stages_s=stages, time_s=t_acq + (t[-1] - t[0]) + SCORER_S)
     truth = Path(run_dir) / "truth.npz"
     if truth.exists():

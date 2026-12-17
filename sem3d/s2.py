@@ -44,6 +44,8 @@ def run_s2(task: str, seed: int = 3, backend: str = "edmore", cfg: S2Config = No
     With ``cfg.save_after_score`` the deliverable and its preview are written after scoring too."""
     T = S2_TASKS[task]
     cfg = cfg or s2_config(task)
+    if cfg.plan.method == "sphere_scout" and T["specimen"] != "tin_balls":
+        raise ValueError("sphere_scout is only available for tin-ball tasks (S2-a and S2-b)")
     if cfg.stack_store != 2048:
         warnings.warn("S2 stack_store=%d: maps upsampled from %d px, not a deliverable (use 2048)"
                       % (cfg.stack_store, cfg.stack_store), stacklevel=2)
@@ -85,8 +87,10 @@ def run_s2(task: str, seed: int = 3, backend: str = "edmore", cfg: S2Config = No
 
     if not cfg.save_after_score:
         save()
-    res = dict(task=task, seed=seed, backend=m.session.backend,
-               method="dff-%d" % cfg.stack_store + (":" + tag if tag else ""),
+    method = f"dff-{cfg.stack_store}" + ("-spheres" if acq.ground is not None else "")
+    if cfg.tin.enabled and he.objects:
+        method += "-tin"
+    res = dict(task=task, seed=seed, backend=m.session.backend, method=method + (":" + tag if tag else ""),
                frames=m.n_frames, acq_time_s=t_instr, time_s=t_instr, wall_s=time.time() - wall0)
     if score and seed < 1000:
         sc = score_s2(m.session, dv.height_um, dv.focus_wd_mm)
@@ -96,12 +100,15 @@ def run_s2(task: str, seed: int = 3, backend: str = "edmore", cfg: S2Config = No
         save()
     res["phases"] = phases
     if save_stack:                          # after scoring: raw frames for offline replay and diagnosis
+        if acq.ground is not None:
+            survey.update(ground_image=acq.ground.image.astype(np.uint8), ground_wd_m=acq.ground.wd_m,
+                          sphere_mask=acq.ground.particle_mask)
         np.savez_compressed(out / "stack.npz", stack=acq.stack.astype(np.uint8), wds_m=acq.wds_m,
-                            wd_start_m=wd_start, stack_store=acq.store, focus_window_px=fd.window_px, **survey)
+                            wd_start_m=acq.wd_start_m, stack_store=acq.store, focus_window_px=fd.window_px, **survey)
     m.log("done: %s" % {k_: (round(v, 4) if isinstance(v, float) else v) for k_, v in res.items() if k_ != "phases"})
     res = record(out, res)
     res["outputs"] = dict(image=dv.image, height_um=dv.height_um, focus_wd_mm=dv.focus_wd_mm,
-                          confidence=dv.confidence, dir=str(out), microscope=m, wds_m=acq.wds_m, wd_start_m=wd_start)
+                          confidence=dv.confidence, dir=str(out), microscope=m, wds_m=acq.wds_m, wd_start_m=acq.wd_start_m)
     return res
 
 

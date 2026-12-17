@@ -9,7 +9,7 @@ import numpy as np
 from scipy.ndimage import zoom
 
 from .focus import all_in_focus
-from .s2_types import Deliverable, TASK_SHAPE
+from .s2_types import Deliverable, SOURCE_TIN, TASK_SHAPE
 
 
 def to_task_grid(a: np.ndarray, nearest: bool = False) -> np.ndarray:
@@ -30,4 +30,15 @@ def compose(acq, fd, he, rp, cfg) -> Deliverable:
     height_um, k2, conf2 = to_task_grid(he.height_um), to_task_grid(k, nearest=True), to_task_grid(fd.conf)
     image2 = to_task_grid(image)
     focus_wd_mm = np.asarray(acq.wds_m)[k2] * 1e3
+    if acq.ground is not None:
+        ground = acq.ground
+        on_particle = to_task_grid(ground.particle_mask, nearest=True)
+        if he.source is not None:
+            tin_source = to_task_grid(he.source, nearest=True) == SOURCE_TIN
+            # The fine-resolution fit can see caps that the coarse scout mask misses.
+            on_particle = on_particle | (tin_source & (height_um > 0))
+        height_um = np.where(on_particle, height_um, 0)
+        image2 = np.where(on_particle, image2, to_task_grid(ground.image))
+        conf2 = np.where(on_particle, conf2, 0)
+        focus_wd_mm = np.where(on_particle, focus_wd_mm, ground.wd_m * 1e3)
     return Deliverable(image=image2, focus_wd_mm=focus_wd_mm, height_um=height_um, confidence=conf2)

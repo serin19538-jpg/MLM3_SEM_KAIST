@@ -92,3 +92,32 @@ def test_fusion_uses_the_model_only_when_enabled():
     assert he.height_um.max() == pytest.approx(-2.0 + 2 * 1.802, abs=0.02)
     acq.stack = np.full_like(acq.stack, 9.0)                  # nothing to see: the DFF height stays
     assert np.array_equal(estimate_height(acq, fd, on, "S2-a").height_um, fd.height_um)
+
+
+def test_aif_keeps_fitted_caps_missing_from_scout_mask(monkeypatch):
+    from sem3d import aif
+    from sem3d.config import TinCfg, s2_config
+    from sem3d.fusion import estimate_height
+    from sem3d.s2_types import Acquisition, FocusData, GroundReference
+
+    img = scene(SCENES["sizes"])
+    monkeypatch.setattr(aif, "TASK_SHAPE", img.shape)
+    wd_zero = 5e-3
+    wd_particle = wd_zero - 2e-6
+    ground = GroundReference(np.full_like(img, 19), wd_zero, np.zeros((32, 32), dtype=bool))
+    acq = Acquisition(img[None], np.array([wd_particle]), wd_zero, extra={"pixel_um": PX}, ground=ground)
+    zero = np.zeros(img.shape)
+    fd = FocusData(fv=None, k=zero.astype(int), height_um=zero - 2.0, conf=zero + 1.0)
+    cfg = s2_config("S2-a", tin=TinCfg(enabled=True))
+
+    he = estimate_height(acq, fd, cfg, "S2-a")
+    dv = aif.compose(acq, fd, he, None, cfg)
+
+    cap = he.height_um > 0
+    assert cap.any() and not cap.all()
+    assert he.height_um[0, 0] == 0
+    np.testing.assert_array_equal(dv.height_um, he.height_um)
+    np.testing.assert_array_equal(dv.image[cap], img[cap])
+    assert np.all(dv.focus_wd_mm[cap] == wd_particle * 1e3)
+    assert np.all(dv.image[~cap] == 19)
+    assert np.all(dv.focus_wd_mm[~cap] == wd_zero * 1e3)

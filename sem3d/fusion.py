@@ -25,13 +25,14 @@ def estimate_height(acq, fd, cfg, task: str) -> HeightEstimate:
 
 
 def tin_height(acq, fd, cfg, task: str):
-    """Floor + full spheres from the all-in-focus image (sem3d/tin_model.py); None if it shows no ball. The floor is
-    flat: its level is the median DFF height of the sharp carbon pixels (a constant, which the scorer removes)."""
+    """Floor + full spheres from the all-in-focus image (sem3d/tin_model.py); None if it shows no ball."""
     image = all_in_focus(acq.stack, fd.k)
     pixel_um = acq.extra.get("pixel_um") or cfg.tin.field_um_x_mag / S2_TASKS[task]["mag"] / image.shape[1]
     mask = segment_tin(image, pixel_um)
-    sharp = ~mask & (fd.conf >= cfg.fill_threshold)
-    floor = float(np.median(fd.height_um[sharp][::16])) if sharp.any() else float(np.median(fd.height_um))
+    floor = 0.0
+    if acq.ground is None:
+        sharp = ~mask & (fd.conf >= cfg.fill_threshold)
+        floor = float(np.median(fd.height_um[sharp][::16])) if sharp.any() else float(np.median(fd.height_um))
     height, balls = tin_heights(image, pixel_um, r_bias_um=cfg.tin.r_bias_um, floor=floor, mask=mask,
                                 r_range_um=(0.0, cfg.tin.r_max_um), min_support=cfg.tin.min_support)
     if not balls:

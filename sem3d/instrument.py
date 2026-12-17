@@ -98,6 +98,18 @@ class Microscope:
         self.twin.Set("AP_WD", float(wd_m))
 
     @property
+    def nominal_stub_wd_m(self) -> float | None:
+        """Calibrated EDMORE working distance for the flat stub at zero tilt."""
+        if self.session.backend != "edmore":
+            return None
+        from mlm3.sem.api import Z_TOP_MM
+
+        status, _, _, stage_z_m, tilt_deg, _, _ = self.twin.GetStagePosition()
+        if status != 0 or abs(tilt_deg) > 0.01:
+            return None
+        return Z_TOP_MM * 1e-3 - stage_z_m
+
+    @property
     def pixel_um(self) -> float:
         return float(self.get("AP_PIXEL_SIZE")) * 1e6
 

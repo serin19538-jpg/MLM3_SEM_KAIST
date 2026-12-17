@@ -111,3 +111,24 @@ def test_stages_1_and_2_run_on_the_stack_microscope(tmp_path):
 def test_load_run_gives_the_stack_as_grabbed(run):
     acq, info = load_run(run)
     assert acq.stack.dtype == np.float32 and acq.store == 2048 and info["seed"] == 3
+
+
+def test_replay_keeps_separate_ground_frame_and_wd(run):
+    archive = run / "stack.npz"
+    with np.load(archive) as data:
+        stack_fields = {name: data[name] for name in data.files}
+    particle_mask = np.zeros((H // 2, W // 2), dtype=bool)
+    particle_mask[:, :W // 4] = True
+    ground_image = np.full((H, W), 17, dtype=np.uint8)
+    ground_wd_m = WD0 + 3e-6       # not on the regular focus stack grid
+    np.savez(archive, **stack_fields, sphere_mask=particle_mask,
+             ground_image=ground_image, ground_wd_m=ground_wd_m)
+
+    res = replay(run)
+    dv = res["outputs"]["deliverable"]
+
+    assert res["frames"] == len(WDS) + 1
+    np.testing.assert_array_equal(dv.image[:, W // 2:], ground_image[:, W // 2:])
+    assert np.all(dv.height_um[:, W // 2:] == 0)
+    assert np.all(dv.focus_wd_mm[:, W // 2:] == ground_wd_m * 1e3)
+    assert np.isin(dv.focus_wd_mm[:, :W // 2], WDS * 1e3).all()

@@ -46,6 +46,13 @@ class RangePlan:                   # stage 1
 
 
 @dataclass
+class GroundReference:
+    image: np.ndarray              # in-lens z=0 frame at the focus stack's store
+    wd_m: float                    # reported WD of that frame
+    particle_mask: np.ndarray      # mask on the smaller sphere scout grid
+
+
+@dataclass
 class Acquisition:                 # stage 2
     stack: np.ndarray              # (N, H, W) float32, as grabbed
     wds_m: np.ndarray              # (N,) AP_WD of every frame
@@ -54,6 +61,7 @@ class Acquisition:                 # stage 2
     survey: np.ndarray = None      # survey frames (e.g. the coarse scan), if kept
     survey_wds_m: np.ndarray = None
     extra: dict = field(default_factory=dict)   # e.g. {"absd": {...}, "stig": {...}}
+    ground: GroundReference | None = None      # independent of the evenly spaced particle stack
 
 
 @dataclass

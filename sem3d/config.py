@@ -17,7 +17,7 @@ STORES = {512: "512 * 384", 1024: "1024 * 768", 2048: "2048 * 1536"}
 # scripts/run_s2.py --set dff.method=...
 @dataclass
 class PlanCfg:                    # stage 1, sem3d/s2_plan.py
-    method: str = "coarse_tiles"  # coarse low-resolution scan, best focus per tile
+    method: str = "coarse_tiles"  # coarse focus scan, or "sphere_scout" for tin balls
 
 
 @dataclass
